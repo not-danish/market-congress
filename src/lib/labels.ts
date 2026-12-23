@@ -29,19 +29,12 @@ const ROUNDS: Record<string, string> = {
 }
 export const roundLabel = lookup(ROUNDS)
 
+// Only what a round's name and result don't already say.
 const ROUND_NOTES: Record<string, string> = {
-  HOUSE_FLOOR: 'The House votes on the bill as filed.',
-  SENATE_REVIEW: 'Each senator takes a stance. This is advice, not a passing vote.',
-  HOUSE_CONCUR: 'The House votes on the bill as it came back from the Senate.',
-  COUNTER: 'Both chambers vote on a counter-version of the bill.',
-  CONFERENCE: 'Both chambers vote on the compromise written in conference.',
-  SENATE_FINAL: 'The Senate votes on final passage.',
-  PRESIDENT_1: 'The President signs or vetoes the bill.',
-  VETO_RESPONSE_1: 'Both chambers choose to override the veto, amend the bill or let the veto stand.',
-  VETO_AMEND: 'Both chambers vote on the bill as amended after the veto.',
-  PRESIDENT_2: 'The President signs or vetoes the amended bill.',
-  VETO_RESPONSE_2: 'Both chambers choose to override the second veto or let it stand.',
-  JUDGE: 'The Chief Justice upholds, rescores or strikes the bill.',
+  SENATE_REVIEW: 'Advice only, not a passing vote.',
+  HOUSE_CONCUR: 'On the bill as it came back from the Senate.',
+  CONFERENCE: 'On the compromise written in conference.',
+  VETO_AMEND: 'On the bill as amended after the veto.',
   MUST_PASS: 'Nothing survived, so both chambers rank a shortlist and one bill must pass.',
 }
 export const roundNote = (round: string) => ROUND_NOTES[round] ?? ''

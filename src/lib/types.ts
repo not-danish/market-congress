@@ -12,6 +12,8 @@ export interface SessionSummary {
   id: string
   mode: string
   created_at: string
+  /** Market to date, for example { TSX: '2026-12-21' }. */
+  targets: unknown
   dry_run: boolean
 }
 

@@ -8,30 +8,26 @@ interface Props {
 }
 
 export function SessionPicker({ sessions, selected, onSelect }: Props) {
-  const real = sessions.filter((session) => !session.dry_run)
-  const tests = sessions.filter((session) => session.dry_run)
+  const groups = [
+    ['Sessions', sessions.filter((session) => !session.dry_run)],
+    ['Test data', sessions.filter((session) => session.dry_run)],
+  ] as const
   return (
     <label className="picker">
-      <span>Session</span>
+      <span className="visually-hidden">Session</span>
       <select value={selected} onChange={(event) => onSelect(event.target.value)}>
         {!sessions.some((session) => session.id === selected) && <option value={selected}>Not available</option>}
-        {real.length > 0 && (
-          <optgroup label="Sessions">
-            {real.map((session) => (
-              <option key={session.id} value={session.id}>
-                {sessionLabel(session)}
-              </option>
-            ))}
-          </optgroup>
-        )}
-        {tests.length > 0 && (
-          <optgroup label="Test data">
-            {tests.map((session) => (
-              <option key={session.id} value={session.id}>
-                Test: {sessionLabel(session)}
-              </option>
-            ))}
-          </optgroup>
+        {groups.map(
+          ([name, some]) =>
+            some.length > 0 && (
+              <optgroup label={name} key={name}>
+                {some.map((session) => (
+                  <option key={session.id} value={session.id}>
+                    {sessionLabel(session)}
+                  </option>
+                ))}
+              </optgroup>
+            ),
         )}
       </select>
     </label>

@@ -59,6 +59,30 @@ export function score(result: Tally | null): string | null {
   return `${result.needed.count}–${result.needed.of - result.needed.count}`
 }
 
+export interface Gauge {
+  of: number
+  /** Whether a vote, by its key, is one the score counts. */
+  counts: (key: string) => boolean
+  /** The line on the chamber: how many votes it takes, and to do what. */
+  line?: { needs: number; to: 'pass' | 'amend' | 'override' }
+}
+
+/** What a chamber's score counts in a round. */
+export function gauge({ chamber, counts, needed }: Tally, outcome?: string): Gauge {
+  if (!needed) {
+    // Advice or a ranking, not a passing vote: count the first stance.
+    return { of: counts.reduce((sum, [, count]) => sum + count, 0), counts: (key) => key === counts[0][0] }
+  }
+  const { of, needs } = needed
+  if (needed.key === 'YEA') return { of, counts: (key) => key === 'YEA', line: { needs, to: 'pass' } }
+  // After a veto, a majority to override or amend keeps the bill alive.
+  if (outcome === 'AMEND_PATH') {
+    const alive = (key: string) => key === 'OVERRIDE' || key === 'AMEND'
+    return { of, counts: alive, line: { needs: CHAMBERS[chamber].pass, to: 'amend' } }
+  }
+  return { of, counts: (key) => key === 'OVERRIDE', line: { needs, to: 'override' } }
+}
+
 // The status that records each round's outcome. ENROLLED is shared by three
 // rounds, so its note has to name the right one.
 const OUTCOMES: Record<string, (entry: HistoryEntry) => boolean> = {

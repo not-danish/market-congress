@@ -19,73 +19,74 @@ const duration = (minutes: number) => {
   return `${Math.floor(minutes)} minutes`
 }
 
+/** Two or three words in the header, and a line under it only when there is something to say. */
 export function LiveBanner({ live, failed, sessions, viewing, onOpen }: Props) {
-  if (!live) {
-    return (
-      <p className="live" role="status">
-        {failed ? 'Live status is unavailable. Trying again every minute.' : 'Checking for a live session…'}
-      </p>
-    )
-  }
-
-  const known = sessions.find((session) => session.id === live.session_id)
-  const name = live.session_id ? sessionLabel(known ?? { id: live.session_id }) : 'The latest session'
-  const age = minutesSince(live.updated_at)
-  const recent = age <= STALLED_AFTER_MINUTES
-  const pending = known ? null : 'Results appear here once the briefing is sent.'
-
+  const known = sessions.find((session) => session.id === live?.session_id)
   let state = 'idle'
-  let title = humanize(live.status)
+  let title = failed ? 'Live status unavailable' : 'Checking live status'
   let body: ReactNode
-  if (live.status === 'running') {
-    state = recent ? 'running' : 'stalled'
-    title = recent ? 'In session' : 'May have stalled'
-    body = (
-      <>
-        {name}. {recent ? 'Now at' : 'Last seen at'}: <strong>{stageLabel(live.stage)}</strong>.{' '}
-        {!recent && `No update for ${duration(age)}. `}
-        {pending}
-      </>
-    )
-  } else if (live.status === 'complete') {
-    title = 'Not in session'
-    body = (
-      <>
-        Last session: {name}. {!known && (recent ? pending : 'Its results are not in the public record.')}
-      </>
-    )
-  } else if (live.status === 'failed') {
-    state = 'stalled'
-    title = 'Session failed'
-    body = (
-      <>
-        {name} stopped before it finished. Last stage: <strong>{stageLabel(live.stage)}</strong>.
-      </>
-    )
-  } else if (live.status === 'test') {
-    title = 'Test run'
-    body = (
-      <>
-        The latest run is a test, not a real session. Stage: <strong>{stageLabel(live.stage)}</strong>.
-      </>
-    )
-  } else {
-    body = (
-      <>
-        {name}. Stage: <strong>{stageLabel(live.stage)}</strong>.
-      </>
-    )
+
+  if (live) {
+    const name = live.session_id ? sessionLabel(known ?? { id: live.session_id }) : 'The latest session'
+    const age = minutesSince(live.updated_at)
+    const recent = age <= STALLED_AFTER_MINUTES
+    const stage = <strong>{stageLabel(live.stage)}</strong>
+    const pending = known ? null : 'Results appear here once the briefing is sent.'
+    title = humanize(live.status)
+    if (live.status === 'running' && recent) {
+      state = 'running'
+      title = 'In session'
+      body = (
+        <>
+          {name}. Now at: {stage}. {pending}
+        </>
+      )
+    } else if (live.status === 'running') {
+      state = 'stalled'
+      title = 'May have stalled'
+      body = (
+        <>
+          {name}. Last seen at: {stage}. No update for {duration(age)}. {pending}
+        </>
+      )
+    } else if (live.status === 'complete') {
+      title = 'Not in session'
+      // Someone with the page open hears about a session that has just finished.
+      if (recent && live.session_id !== viewing) body = `${name} has finished. ${pending ?? ''}`
+    } else if (live.status === 'failed') {
+      state = 'stalled'
+      title = 'Session failed'
+      body = (
+        <>
+          {name} stopped before it finished. Last stage: {stage}.
+        </>
+      )
+    } else if (live.status === 'test') {
+      title = 'Test run'
+      body = <>The latest run is a test, not a real session. Stage: {stage}.</>
+    } else {
+      body = <>Stage: {stage}.</>
+    }
   }
 
   return (
-    <div className="live" data-state={state} role="status">
-      <b className="live-title">{title}</b>
-      <span>{body}</span>
-      {known && known.id !== viewing && (
-        <button type="button" className="text-button" onClick={() => onOpen(known.id)}>
-          Open this session
-        </button>
-      )}
-    </div>
+    <>
+      <span className="live" data-state={state}>
+        {title}
+      </span>
+      <div className="live-more" role="status">
+        {body && (
+          <p>
+            <span className="visually-hidden">{title}. </span>
+            {body}{' '}
+            {known && known.id !== viewing && (
+              <button type="button" className="text-button" onClick={() => onOpen(known.id)}>
+                Open this session
+              </button>
+            )}
+          </p>
+        )}
+      </div>
+    </>
   )
 }

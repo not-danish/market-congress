@@ -42,7 +42,7 @@ export const loadSessions = () =>
   readAll<SessionSummary>((from, to) =>
     supabase
       .from('sessions')
-      .select('id,mode,created_at,dry_run', { count: 'exact' })
+      .select('id,mode,created_at,targets,dry_run', { count: 'exact' })
       .order('created_at', { ascending: false })
       .order('id')
       .range(from, to),
@@ -56,7 +56,7 @@ export interface SessionRecord {
 
 export async function loadSession(id: string): Promise<SessionRecord> {
   const [session, bills, votes] = await Promise.all([
-    supabase.from('sessions').select('id,mode,created_at,dry_run,data').eq('id', id).single(),
+    supabase.from('sessions').select('id,mode,created_at,targets,dry_run,data').eq('id', id).single(),
     readAll<Bill>((from, to) =>
       supabase
         .from('bills')

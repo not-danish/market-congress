@@ -23,18 +23,31 @@ const format = (options: Intl.DateTimeFormatOptions) => {
   }
 }
 export const clock = format({ hour: 'numeric', minute: '2-digit', second: '2-digit' })
-const dayOf = format({ weekday: 'short', day: 'numeric', month: 'short', year: 'numeric' })
+const dayAndYear = format({ weekday: 'short', day: 'numeric', month: 'short', year: 'numeric' })
+const day = format({ weekday: 'short', day: 'numeric', month: 'short' })
+const longDay = format({ weekday: 'long', day: 'numeric', month: 'short' })
+const yearOf = format({ year: 'numeric' })
+const isoDay = format({ year: 'numeric', month: '2-digit', day: '2-digit' })
+/** Noon UTC is the same calendar day in Toronto all year. */
+const noon = (date: string) => `${date}T12:00:00Z`
+const dayOf = (iso: string, now: Date) => (yearOf(iso) === yearOf(now.toISOString()) ? day(iso) : dayAndYear(iso))
 
 const MODES: Record<string, string> = { PRE: 'before the open', POST: 'after the close', INTRADAY: 'intraday' }
 
-/** "Fri, Dec 18, 2026, after the close" */
-export function sessionLabel(session: { id: string; mode?: string; created_at?: string }): string {
-  const [, day, idMode] = /^(\d{4}-\d{2}-\d{2})-([A-Z]+)/.exec(session.id) ?? []
+/** "Fri, Dec 18, after the close", with the year when it isn't this one */
+export function sessionLabel(session: { id: string; mode?: string; created_at?: string }, now = new Date()): string {
+  const [, date, idMode] = /^(\d{4}-\d{2}-\d{2})-([A-Z]+)/.exec(session.id) ?? []
   const mode = session.mode ?? idMode
-  // Noon UTC is the same calendar day in Toronto all year.
-  const when = day ? `${day}T12:00:00Z` : session.created_at
+  const when = date ? noon(date) : session.created_at
   if (!when) return session.id
-  return mode ? `${dayOf(when)}, ${MODES[mode] ?? humanize(mode).toLowerCase()}` : dayOf(when)
+  return mode ? `${dayOf(when, now)}, ${MODES[mode] ?? humanize(mode).toLowerCase()}` : dayOf(when, now)
+}
+
+/** The days a session's predictions are for, or null when that is just today. */
+export function targetDays(targets: unknown, now = new Date()): string[] | null {
+  const dates = [...new Set(Object.values(fields(targets)).map(text))].filter((date) => /^\d{4}-\d{2}-\d{2}$/.test(date))
+  if (dates.length === 1 && dates[0] === isoDay(now.toISOString())) return null
+  return dates.sort().map((date) => longDay(noon(date)))
 }
 
 /** A before or after value from bills.data.history[].changes, as lines of text. */

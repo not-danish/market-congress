@@ -1,8 +1,9 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { changeValue } from './format.ts'
+import { coverage, nameOf } from './cast.ts'
+import { changeValue, sessionLabel, targetDays } from './format.ts'
 import { humanize, readableNote, stageLabel, voteLabel } from './labels.ts'
-import { orderRounds, score, sortSessions, tally } from './logic.ts'
+import { gauge, orderRounds, score, sortSessions, tally } from './logic.ts'
 import { webUrl, type HistoryEntry } from './parse.ts'
 import type { Vote } from './types.ts'
 
@@ -36,6 +37,20 @@ test('an override needs 8 in the House and 4 in the Senate', () => {
     tally('VETO_RESPONSE_1', chamber, votes('VETO_RESPONSE_1', prefix, ['OVERRIDE', count]), chamberOf)?.needed?.reached
   assert.deepEqual([reached('House', 'REP', 7), reached('House', 'REP', 8)], [false, true])
   assert.deepEqual([reached('Senate', 'SEN', 3), reached('Senate', 'SEN', 4)], [false, true])
+})
+
+test('the line on the chamber is where the vote has to get to', () => {
+  const line = (round: string, chamber: 'House' | 'Senate', outcome: string, ...groups: [vote: string, count: number][]) => {
+    const result = tally(round, chamber, votes(round, chamber === 'House' ? 'REP' : 'SEN', ...groups), chamberOf)!
+    const { of, counts, line } = gauge(result, outcome)
+    return { score: result.counts.reduce((sum, [key, count]) => sum + (counts(key) ? count : 0), 0), of, ...line }
+  }
+  assert.deepEqual(line('HOUSE_FLOOR', 'House', 'PASSED_HOUSE', ['YEA', 8], ['NAY', 3]), { score: 8, of: 11, needs: 6, to: 'pass' })
+  assert.deepEqual(line('VETO_RESPONSE_1', 'Senate', 'OVERRIDDEN', ['OVERRIDE', 4], ['AMEND', 1]), { score: 4, of: 5, needs: 4, to: 'override' })
+  // A majority to override or amend sends a vetoed bill back for changes.
+  assert.deepEqual(line('VETO_RESPONSE_1', 'House', 'AMEND_PATH', ['OVERRIDE', 2], ['AMEND', 6], ['SUSTAIN', 3]), { score: 8, of: 11, needs: 6, to: 'amend' })
+  // Advice has no line. The score counts the first stance.
+  assert.deepEqual(line('SENATE_REVIEW', 'Senate', '', ['SUPPORT', 4], ['OPPOSE', 1]), { score: 4, of: 5 })
 })
 
 test('unknown rounds and votes are counted without a threshold', () => {
@@ -85,6 +100,28 @@ test('codes and stored changes are readable', () => {
   assert.deepEqual(changeValue('claim.base_move_pct / range_pct', [-2, [-3.2, -0.8]]), ['−2.0% (−3.2% to −0.8%)'])
   assert.deepEqual(changeValue('risk_disclosures', null), [])
   assert.deepEqual(changeValue('anything', { some_key: ['a', 1] }), ['Some key: a, 1'])
+})
+
+test('predictions are for today only on that day in Toronto', () => {
+  const targets = { TSX: '2026-12-21', NASDAQ: '2026-12-21' }
+  assert.equal(targetDays(targets, new Date('2026-12-22T03:00:00Z')), null)
+  assert.deepEqual(targetDays(targets, new Date('2026-12-22T14:00:00Z')), ['Monday, Dec 21'])
+  assert.deepEqual(targetDays({ TSX: '2026-12-28', NASDAQ: '2026-12-24' }), ['Thursday, Dec 24', 'Monday, Dec 28'])
+  for (const missing of [null, {}, { TSX: 'soon' }]) assert.deepEqual(targetDays(missing), [])
+})
+
+test('a session names its year only when it is not this one', () => {
+  const now = new Date('2026-12-22T14:00:00Z')
+  assert.equal(sessionLabel({ id: '2026-12-18-POST-TEST' }, now), 'Fri, Dec 18, after the close')
+  assert.equal(sessionLabel({ id: '2025-12-18-PRE' }, now), 'Thu, Dec 18, 2025, before the open')
+})
+
+test('a member without a short name goes by their title', () => {
+  const member = (id: string, title: string) => ({ id, title, chamber: 'House', lens: null, watches: null, bias: null, sort_order: null })
+  const bear = member('REP-BEAR', 'Representative for the Short Side and Forensic Risk')
+  const added = member('REP-NEW', 'Representative for Shipping (acting)')
+  assert.deepEqual([nameOf(bear), coverage(bear)], ['Rep. Bear', 'Short Side and Forensic Risk'])
+  assert.deepEqual([nameOf(added), coverage(added)], ['Representative for Shipping', 'Shipping'])
 })
 
 test('only http and https URLs become links', () => {
