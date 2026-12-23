@@ -5,6 +5,7 @@ import { probability } from '../lib/format.ts'
 import { roundLabel, voteLabel } from '../lib/labels.ts'
 import { voteKey } from '../lib/logic.ts'
 import type { Member, Vote } from '../lib/types.ts'
+import { Reason } from './Reason.tsx'
 import { Chip, VoteMark } from './VoteMark.tsx'
 
 /** A member's emoji, name and what they cover. */
@@ -74,7 +75,7 @@ export function MemberCard({ member, vote, record, round, sponsored, tapped, flo
               </>
             )}
           </div>
-          {vote.reason && <p>{vote.reason}</p>}
+          <Reason vote={vote} />
         </>
       ) : (
         <p className="how">No vote in this round</p>

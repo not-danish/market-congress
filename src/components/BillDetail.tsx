@@ -20,6 +20,7 @@ import { billKey } from '../lib/logic.ts'
 import { expectedMove, moves } from '../lib/move.ts'
 import { fields, list, number, statusHistory, text, texts, webUrl, type Fields } from '../lib/parse.ts'
 import type { Bill, Member } from '../lib/types.ts'
+import { Cited } from './Reason.tsx'
 
 interface Props {
   bill: Bill
@@ -122,7 +123,7 @@ function Case({ bill }: Props) {
         <Part title="Thesis">
           {/* Keeps an evidence code such as E-US-007 on one line. */}
           <p className="big">
-            {thesis ? thesis.split(/\b(E-[A-Z]+-\d+)/).map((piece, i) => (i % 2 ? <span className="code" key={i}>{piece}</span> : piece)) : 'Nothing was recorded.'}
+            {thesis ? <Cited words={thesis} /> : 'Nothing was recorded.'}
           </p>
         </Part>
         <Part title="Prediction">

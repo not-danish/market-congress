@@ -1,4 +1,4 @@
-import { useEffect, useRef } from 'react'
+import { Fragment, useEffect, useRef } from 'react'
 import { probability } from '../lib/format.ts'
 import { roundLabel } from '../lib/labels.ts'
 import { orderRounds, voteKey } from '../lib/logic.ts'
@@ -7,6 +7,7 @@ import type { Bill, Member, Vote } from '../lib/types.ts'
 import { Direction } from './Direction.tsx'
 import { Identity } from './MemberCard.tsx'
 import { Notice } from './Notice.tsx'
+import { Reason } from './Reason.tsx'
 import { VoteMark } from './VoteMark.tsx'
 
 interface Props {
@@ -78,31 +79,38 @@ export function MemberProfile({ member, bills, votesByBill, dryRun, onShow, onCl
             </thead>
             <tbody>
               {votes.map((vote) => (
-                <tr key={vote.round}>
-                  <td>
-                    <button
-                      type="button"
-                      className="text-button"
-                      onClick={() => {
-                        dialog.current?.close()
-                        onShow(bill, vote.round)
-                      }}
-                    >
-                      {roundLabel(vote.round)}
-                    </button>
-                  </td>
-                  <td>
-                    <VoteMark vote={voteKey(vote)} />
-                  </td>
-                  <td>
-                    {[
-                      vote.conviction != null && `${vote.conviction} of 100`,
-                      vote.probability != null && probability(vote.probability),
-                    ]
-                      .filter(Boolean)
-                      .join(', ')}
-                  </td>
-                </tr>
+                <Fragment key={vote.round}>
+                  <tr>
+                    <td>
+                      <button
+                        type="button"
+                        className="text-button"
+                        onClick={() => {
+                          dialog.current?.close()
+                          onShow(bill, vote.round)
+                        }}
+                      >
+                        {roundLabel(vote.round)}
+                      </button>
+                    </td>
+                    <td>
+                      <VoteMark vote={voteKey(vote)} />
+                    </td>
+                    <td>
+                      {[
+                        vote.conviction != null && `${vote.conviction} of 100`,
+                        vote.probability != null && probability(vote.probability),
+                      ]
+                        .filter(Boolean)
+                        .join(', ')}
+                    </td>
+                  </tr>
+                  <tr className="because">
+                    <td colSpan={3}>
+                      <Reason vote={vote} />
+                    </td>
+                  </tr>
+                </Fragment>
               ))}
             </tbody>
           </table>

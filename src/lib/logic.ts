@@ -1,4 +1,4 @@
-import { fields, type HistoryEntry } from './parse.ts'
+import { fields, number, text, type HistoryEntry } from './parse.ts'
 import type { Bill, SessionSummary, Vote } from './types.ts'
 import { VOTE_ORDER } from './labels.ts'
 
@@ -12,6 +12,22 @@ export const CHAMBERS: Record<Chamber, { seats: number; pass: number; override: 
 /** The vote as counted: a voided YEA is its own thing, not a YEA. */
 export const voteKey = (vote: Vote) =>
   vote.vote === 'YEA' && fields(vote.data).voided === true ? 'YEA_VOIDED' : vote.vote
+
+export interface VoteReason {
+  kind: 'reason' | 'theory' | 'none'
+  words: string
+  /** How likely the senator thinks their alternate theory is. */
+  chance: number | null
+}
+
+/** Why a member voted that way. A Senate review files an alternate theory in place of a reason. */
+export function reasonOf(vote: Vote): VoteReason {
+  const reason = text(vote.reason)
+  if (reason) return { kind: 'reason', words: reason, chance: null }
+  const theory = fields(fields(vote.data).alternate_theory)
+  const words = text(theory.text)
+  return words ? { kind: 'theory', words, chance: number(theory.probability) } : { kind: 'none', words: '', chance: null }
+}
 
 export interface Tally {
   chamber: Chamber

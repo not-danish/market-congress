@@ -3,7 +3,7 @@ import { test } from 'node:test'
 import { coverage, nameOf } from './cast.ts'
 import { changeValue, sessionLabel, targetDays } from './format.ts'
 import { humanize, readableNote, stageLabel, voteLabel } from './labels.ts'
-import { gauge, orderRounds, score, sortSessions, tally } from './logic.ts'
+import { gauge, orderRounds, reasonOf, score, sortSessions, tally } from './logic.ts'
 import { webUrl, type HistoryEntry } from './parse.ts'
 import type { Vote } from './types.ts'
 
@@ -122,6 +122,15 @@ test('a member without a short name goes by their title', () => {
   const added = member('REP-NEW', 'Representative for Shipping (acting)')
   assert.deepEqual([nameOf(bear), coverage(bear)], ['Rep. Bear', 'Short Side and Forensic Risk'])
   assert.deepEqual([nameOf(added), coverage(added)], ['Representative for Shipping', 'Shipping'])
+})
+
+test('a vote gives its reason, or the alternate theory from a Senate review', () => {
+  const [plain] = votes('SENATE_REVIEW', 'SEN', ['OPPOSE', 1])
+  const data = { alternate_theory: { text: 'The move fades.', probability: 0.3 } }
+  assert.deepEqual(reasonOf({ ...plain, reason: ' Priced in. ', data }), { kind: 'reason', words: 'Priced in.', chance: null })
+  assert.deepEqual(reasonOf({ ...plain, data }), { kind: 'theory', words: 'The move fades.', chance: 0.3 })
+  for (const none of [{}, null, { alternate_theory: 'x' }, { alternate_theory: { text: 7n } }])
+    assert.equal(reasonOf({ ...plain, reason: ' ', data: none }).kind, 'none')
 })
 
 test('only http and https URLs become links', () => {
