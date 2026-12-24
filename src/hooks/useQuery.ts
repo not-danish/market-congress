@@ -31,7 +31,10 @@ export function useQuery() {
     }
     const url = `${window.location.pathname}?${next}${window.location.hash}`
     if (`?${next}` === window.location.search) return
-    window.history[history === 'push' ? 'pushState' : 'replaceState'](null, '', url)
+    if (history === 'push') window.history.pushState(null, '', url)
+    // Google Analytics wraps window.history and counts every change as a page view. Going to the
+    // prototype skips that, so stepping through rounds isn't counted but opening a bill is.
+    else History.prototype.replaceState.call(window.history, null, '', url)
     window.dispatchEvent(new Event(CHANGED))
   }, [])
 
