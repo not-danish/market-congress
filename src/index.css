@@ -15,6 +15,9 @@
   --against: light-dark(#e55600, #fe994d);
   --on: light-dark(#ffffff, #0a0c11);
   --shade: light-dark(#10141c55, #000000);
+  /* The highlighter. Not a vote, bench or direction colour. */
+  --marker: light-dark(#ffe04d, #ffdc4a4d);
+  --marked: light-dark(#10141c, #ffe995);
 
   --text: 'Funnel Sans Variable', 'Funnel Sans', system-ui, sans-serif;
   --show: 'Funnel Display Variable', 'Funnel Display', system-ui, sans-serif;
@@ -35,6 +38,7 @@
 }
 @media (prefers-reduced-motion: reduce) {
   :root { --swing: 0s; --slide: 0s; --pop: 0s; --hover: 0s; --rise: 0px; --stand: 1; }
+  mark { animation: none !important; }
 }
 
 *, ::before, ::after { box-sizing: border-box; min-width: 0; }
@@ -239,7 +243,20 @@ ul, ol { list-style: none; }
 .panel li + li { margin-top: 8px; }
 .panel small { display: block; font-size: var(--small); color: var(--muted); }
 .panel ol small { display: inline; margin-left: 6px; }
-.panel .big { font-size: var(--name); font-weight: 500; line-height: 1.45; }
+/* Recorded text as bullets, with one phrase marked in each */
+.points li { position: relative; padding-left: 18px; }
+.points li::before { content: ''; position: absolute; left: 0; top: 0.55em; width: 7px; height: 7px; border-radius: 2px; background: var(--muted); }
+.panel .points li + li { margin-top: 12px; }
+.points .rest { color: var(--muted); }
+mark { background: linear-gradient(var(--marker), var(--marker)) 0 88% / 100% 0.5em no-repeat; color: var(--marked); font-weight: 600; }
+.points mark { animation: sweep 0.5s var(--out) calc(0.12s + var(--i) * 70ms) backwards; }
+@keyframes sweep { from { background-size: 0 0.5em; } }
+.source { min-width: 20px; padding: 0 5px; border-radius: 6px; background: var(--soft); font-size: 12px; font-weight: 600; line-height: 20px; color: var(--muted); font-variant-numeric: tabular-nums; vertical-align: 1px; transition: background 0.18s, color 0.18s; }
+.source:hover { background: var(--ink); color: var(--ground); }
+.fold { margin: 12px 0 0 18px; font-size: var(--small); }
+.exhibit { position: relative; align-self: start; padding: 2px 0 2px 32px; scroll-margin: 24px; }
+.exhibit::before { content: attr(data-number); position: absolute; left: 0; top: 4px; min-width: 22px; border-radius: 6px; background: var(--soft); font-size: 12px; font-weight: 600; line-height: 22px; text-align: center; color: var(--muted); }
+.exhibit[data-wanted]::before { background: var(--ink); color: var(--ground); }
 .code { white-space: nowrap; }
 .foot { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 4px 24px; padding-block: 16px; border-top: 1px solid var(--line); font-size: var(--small); color: var(--muted); }
 a { color: inherit; text-underline-offset: 3px; }
@@ -251,7 +268,10 @@ a { color: inherit; text-underline-offset: 3px; }
 .panel .quiet, .profile .quiet { margin-top: 8px; font-size: var(--small); }
 .quiet { color: var(--muted); }
 .decision + .decision { margin-top: 12px; }
-.decision p + p { margin-top: 4px; }
+.decision > * + * { margin-top: 8px; }
+.decision > .fold { margin-top: 10px; }
+.panel .label { margin: 0 0 4px; }
+.earlier { margin-top: 10px; }
 del { color: var(--muted); }
 ins { text-decoration: none; }
 .session-notes { padding-block: 24px 36px; border-top: 1px solid var(--line); }

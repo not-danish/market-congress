@@ -1,10 +1,11 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { coverage, nameOf } from './cast.ts'
-import { changeValue, sessionLabel, targetDays } from './format.ts'
+import { changed, changeValue, sessionLabel, targetDays } from './format.ts'
 import { humanize, readableNote, stageLabel, voteLabel } from './labels.ts'
 import { gauge, orderRounds, reasonOf, score, sortSessions, tally } from './logic.ts'
 import { webUrl, type HistoryEntry } from './parse.ts'
+import { digest, sentences } from './prose.ts'
 import type { Vote } from './types.ts'
 
 const votes = (round: string, prefix: string, ...groups: [vote: string, count: number, data?: unknown][]): Vote[] =>
@@ -136,4 +137,38 @@ test('a vote gives its reason, or the alternate theory from a Senate review', ()
 test('only http and https URLs become links', () => {
   assert.equal(webUrl('https://example.com/x'), 'https://example.com/x')
   for (const bad of ['javascript:alert(1)', 'data:text/html,x', 'not a url', null, 7]) assert.equal(webUrl(bad), null)
+})
+
+test('paragraphs split into sentences, not at decimals or abbreviations', () => {
+  assert.deepEqual(sentences('EPS rose 3.5% to $1.41. U.S. yields eased [E-US-001]. "Priced in," said Baird Inc. on Dec 2.'), [
+    'EPS rose 3.5% to $1.41.',
+    'U.S. yields eased [E-US-001].',
+    '"Priced in," said Baird Inc. on Dec 2.',
+  ])
+  assert.deepEqual(sentences(''), [])
+})
+
+test('a bullet keeps the recorded words, lifts out its codes and marks one phrase', () => {
+  const marked = (text: string) => {
+    const { words, key } = digest(text)
+    return key && words.slice(key.start, key.end)
+  }
+  const bullet = digest('The stock is 3.5% above its pre-results close and has held it [E-CRSANSWERS2-015, E-CRSHORIZON-Y02]. No date is set.')
+  assert.equal(bullet.words, 'The stock is 3.5% above its pre-results close and has held it. No date is set.')
+  assert.deepEqual(bullet.codes, ['E-CRSANSWERS2-015', 'E-CRSHORIZON-Y02'])
+  assert.equal(bullet.words.slice(0, bullet.lead), 'The stock is 3.5% above its pre-results close and has held it.')
+  assert.equal(marked('The stock is 3.5% above its pre-results close and has held it.'), 'stock is 3.5% above its pre-results close')
+  assert.equal(marked('Wells Fargo and UBS lifted targets to $255 and $262, though the average is only $226.07.'), 'lifted targets to $255 and $262')
+  // Marking "drift after a guidance rise" alone would say the opposite.
+  assert.equal(marked('The pack has no counted base rate for drift after a guidance rise.'), null)
+  assert.equal(marked('If Seaport is right, 2027 estimates fall, but not in this window.'), null)
+  assert.equal(marked('Next results are estimated for Mar 24, outside the hold.'), null)
+})
+
+test('an amendment shows only what it took out and put in', () => {
+  assert.deepEqual(changed('mechanism', 'It rose. It held 3.5%.', 'It rose. It fell.'), { removed: ['It held 3.5%.'], added: ['It fell.'] })
+  assert.deepEqual(changed('risk_disclosures', null, 'A risk. In two parts.'), { removed: [], added: ['A risk.', 'In two parts.'] })
+  assert.deepEqual(changed('invalidation', ['A', 'B'], ['B', 'C']), { removed: ['A'], added: ['C'] })
+  assert.deepEqual(changed('claim.p_direction', 0.55, 0.55), { removed: [], added: [] })
+  assert.deepEqual(changed('counter_evidence', [], [{ id: 'E-US-001', note: 'Not cheap.' }]).added, ['Not cheap. [E-US-001]'])
 })

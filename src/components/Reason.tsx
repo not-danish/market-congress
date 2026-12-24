@@ -1,19 +1,7 @@
 import { probability } from '../lib/format.ts'
 import { reasonOf } from '../lib/logic.ts'
 import type { Vote } from '../lib/types.ts'
-
-/** Text whose evidence codes, such as E-US-007, never break across lines. */
-export function Cited({ words }: { words: string }) {
-  return words.split(/\b(E-[A-Z]+-\d+)/).map((piece, i) =>
-    i % 2 ? (
-      <span className="code" key={i}>
-        {piece}
-      </span>
-    ) : (
-      piece
-    ),
-  )
-}
+import { Highlight } from './Points.tsx'
 
 /** Why a member voted the way they did, in their own words. */
 export function Reason({ vote }: { vote: Vote }) {
@@ -24,7 +12,7 @@ export function Reason({ vote }: { vote: Vote }) {
       {kind === 'theory' && (
         <span className="quiet">Alternate theory{chance != null && `, ${probability(chance)} likely`}: </span>
       )}
-      <Cited words={words} />
+      <Highlight words={words} />
     </p>
   )
 }

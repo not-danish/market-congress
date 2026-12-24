@@ -1,3 +1,4 @@
+import { sentences } from './prose.ts'
 import { humanize } from './labels.ts'
 import { fields, list, number, range, text } from './parse.ts'
 
@@ -48,6 +49,21 @@ export function targetDays(targets: unknown, now = new Date()): string[] | null 
   const dates = [...new Set(Object.values(fields(targets)).map(text))].filter((date) => /^\d{4}-\d{2}-\d{2}$/.test(date))
   if (dates.length === 1 && dates[0] === isoDay(now.toISOString())) return null
   return dates.sort().map((date) => longDay(noon(date)))
+}
+
+/** One line per item, so that two versions can be compared: sentences, list items, or name and value pairs. */
+function changeLines(field: string, value: unknown): string[] {
+  if (typeof value === 'string') return sentences(value)
+  if (!Array.isArray(value)) return changeValue(field, value)
+  return value.every((item) => text(fields(item).note))
+    ? value.map((item) => `${text(fields(item).note)}${text(fields(item).id) && ` [${text(fields(item).id)}]`}`)
+    : changeValue(field, value)
+}
+
+/** What an amendment took out and put in, leaving out whatever stayed the same. */
+export function changed(field: string, before: unknown, after: unknown) {
+  const [old, now] = [changeLines(field, before), changeLines(field, after)]
+  return { removed: old.filter((line) => !now.includes(line)), added: now.filter((line) => !old.includes(line)) }
 }
 
 /** A before or after value from bills.data.history[].changes, as lines of text. */
