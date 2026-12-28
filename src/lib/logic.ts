@@ -9,6 +9,9 @@ export const CHAMBERS: Record<Chamber, { seats: number; pass: number; override: 
   Senate: { seats: 5, pass: 3, override: 4 },
 }
 
+/** Both chambers, the President and the Chief Justice. */
+export const MEMBERS = CHAMBERS.House.seats + CHAMBERS.Senate.seats + 2
+
 /** The vote as counted: a voided YEA is its own thing, not a YEA. */
 export const voteKey = (vote: Vote) =>
   vote.vote === 'YEA' && fields(vote.data).voided === true ? 'YEA_VOIDED' : vote.vote
@@ -150,14 +153,11 @@ export function orderRounds(rounds: Iterable<string>, history: HistoryEntry[]): 
     .map(({ round }) => round)
 }
 
-/** The Senate's vote on passage, which happens in one of three rounds. */
-export const SENATE_PASSAGE = ['SENATE_FINAL', 'CONFERENCE', 'COUNTER']
-
-/** Newest first, with test sessions after every real one. */
-export const sortSessions = <T extends SessionSummary>(sessions: T[]): T[] =>
-  [...sessions].sort(
-    (a, b) => Number(a.dry_run) - Number(b.dry_run) || Date.parse(b.created_at) - Date.parse(a.created_at),
-  )
+/** Newest first. The companies in a test session are invented, so it is listed only while its own address is open. */
+export const listSessions = <T extends SessionSummary>(sessions: T[], open?: string | null): T[] =>
+  sessions
+    .filter(({ id, dry_run }) => !dry_run || id === open)
+    .sort((a, b) => Date.parse(b.created_at) - Date.parse(a.created_at))
 
 /** "B04" rather than the full id, which repeats the session's. */
 export const billKey = (bill: Bill) =>

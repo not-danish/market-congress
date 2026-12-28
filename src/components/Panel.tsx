@@ -1,12 +1,13 @@
 import type { ReactNode } from 'react'
 import { text, webUrl, type Fields } from '../lib/parse.ts'
+import { withoutCodes } from '../lib/prose.ts'
 import { Highlight } from './Points.tsx'
 
-/** A titled piece of a panel. On the portfolio page, a panel sits under a section's own h2. */
-export function Part({ title, heading: Title = 'h2', children }: { title: string; heading?: 'h2' | 'h3' | 'h4'; children: ReactNode }) {
+/** A titled piece of a panel. */
+export function Part({ title, children }: { title: string; children: ReactNode }) {
   return (
     <div className="part">
-      <Title>{title}</Title>
+      <h2>{title}</h2>
       {children}
     </div>
   )
@@ -29,6 +30,9 @@ export function Rows({ rows }: { rows: [name: string, value: ReactNode][] }) {
   )
 }
 
+/** Who a piece of evidence comes from. */
+export const sourceOf = (item: Fields) => withoutCodes(text(item.source)) || 'Source'
+
 interface ExhibitProps {
   item: Fields
   number: number
@@ -44,7 +48,7 @@ const arrive = (element: HTMLElement | null) => {
 /** One piece of evidence: the claim, and where it comes from. */
 export function Exhibit({ item, number, wanted }: ExhibitProps) {
   const url = webUrl(item.url)
-  const source = text(item.source) || 'Source'
+  const source = sourceOf(item)
   return (
     <div className="exhibit" data-number={number} {...(wanted && { ref: arrive, tabIndex: -1, 'data-wanted': true })}>
       <p>
@@ -61,11 +65,6 @@ export function Exhibit({ item, number, wanted }: ExhibitProps) {
           source
         )}
         {text(item.as_of) && `, ${text(item.as_of).slice(0, 10)}`}
-        {text(item.id) && (
-          <>
-            , <span className="code">{text(item.id)}</span>
-          </>
-        )}
       </small>
     </div>
   )

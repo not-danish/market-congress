@@ -1,5 +1,5 @@
 import { createContext, useContext, useState, type CSSProperties } from 'react'
-import { digest, splitCodes } from '../lib/prose.ts'
+import { digest, nameCodes, point, withoutCodes } from '../lib/prose.ts'
 
 interface Sources {
   /** Evidence codes and publishers, in the order the Evidence tab numbers them. */
@@ -10,51 +10,60 @@ interface Sources {
 /** Lets any text inside the tabs link its evidence codes to the Evidence tab. */
 export const SourceContext = createContext<Sources | null>(null)
 
-/** Text whose evidence codes, such as E-US-007, never break across lines. */
-function Cited({ words }: { words: string }) {
-  return splitCodes(words).map((piece, i) =>
-    i % 2 ? (
-      <span className="code" key={i}>
-        {piece}
-      </span>
-    ) : (
-      piece
-    ),
-  )
+/** Finds the number that the Evidence tab gives a code, or 0 if the code has no source there. */
+function useNumbers() {
+  const sources = useContext(SourceContext)
+  return (code: string) => (sources?.items.findIndex((item) => item.code === code) ?? -1) + 1
 }
 
-/** Recorded text, word for word, with its most telling phrase marked. */
-export function Highlight({ words, mark }: { words: string; mark?: { start: number; end: number } | null }) {
-  const key = mark === undefined ? digest(words, false).key : mark
-  if (!key) return <Cited words={words} />
+/** Words with one phrase marked, if it has one. */
+function Marked({ words, mark }: { words: string; mark: { start: number; end: number } | null }) {
+  if (!mark) return words
   return (
     <>
-      <Cited words={words.slice(0, key.start)} />
-      <mark>
-        <Cited words={words.slice(key.start, key.end)} />
-      </mark>
-      <Cited words={words.slice(key.end)} />
+      {words.slice(0, mark.start)}
+      <mark>{words.slice(mark.start, mark.end)}</mark>
+      {words.slice(mark.end)}
     </>
   )
 }
 
-/** Small numbers that open the matching item in the Evidence tab. */
+/** Recorded text with its most telling phrase marked, for places where its evidence codes would lead nowhere. */
+export function Highlight({ words }: { words: string }) {
+  const { words: shown, key } = digest(withoutCodes(words))
+  return <Marked words={shown} mark={key} />
+}
+
+/** Small numbers that open the matching item in the Evidence tab. A code without a source is left out. */
 export function SourceLinks({ codes }: { codes: string[] }) {
   const sources = useContext(SourceContext)
-  const at = (code: string) => sources?.items.findIndex((item) => item.code === code) ?? -1
-  return codes.toSorted((a, b) => at(a) - at(b)).map((code) => {
-    const place = at(code)
-    if (!sources || place < 0) return <span className="code quiet" key={code}>{` ${code}`}</span>
-    const { name } = sources.items[place]
-    return (
-      <span key={code}>
-        {' '}
-        <button type="button" className="source" title={name} aria-label={`Source ${place + 1}: ${name}`} onClick={() => sources.open(code)}>
-          {place + 1}
-        </button>
-      </span>
-    )
-  })
+  const numberOf = useNumbers()
+  return codes
+    .map((code) => ({ code, number: numberOf(code) }))
+    .filter(({ number }) => number > 0)
+    .sort((a, b) => a.number - b.number)
+    .map(({ code, number }) => {
+      const { name } = sources!.items[number - 1]
+      return (
+        <span key={code}>
+          {' '}
+          <button type="button" className="source" title={name} aria-label={`Source ${number}: ${name}`} onClick={() => sources!.open(code)}>
+            {number}
+          </button>
+        </span>
+      )
+    })
+}
+
+/** A line of recorded text, followed by the numbers of the sources it cites. */
+export function Cited({ words }: { words: string }) {
+  const { words: shown, codes } = point(nameCodes(words, useNumbers()))
+  return (
+    <>
+      {shown}
+      <SourceLinks codes={codes} />
+    </>
+  )
 }
 
 interface Props {
@@ -70,7 +79,8 @@ interface Props {
 /** Recorded text as bullets: a key phrase marked in each, the first sentence leading, the rest quieter. */
 export function Points({ items, codes = [], first = Infinity, empty = 'Nothing was recorded.' }: Props) {
   const [open, setOpen] = useState(false)
-  const all = items.map((item, i) => ({ ...digest(item), extra: codes[i] })).filter(({ words }) => words)
+  const numberOf = useNumbers()
+  const all = items.map((item, i) => ({ ...digest(nameCodes(item, numberOf)), extra: codes[i] })).filter(({ words }) => words)
   if (all.length === 0) return <p>{empty}</p>
   // Folding away a single point would save no room.
   const folds = all.length > first + 1
@@ -82,10 +92,10 @@ export function Points({ items, codes = [], first = Infinity, empty = 'Nothing w
           const inRest = key && key.start >= lead ? { start: key.start - lead, end: key.end - lead } : null
           return (
             <li key={i} style={{ '--i': i } as CSSProperties}>
-              <Highlight words={words.slice(0, lead)} mark={inLead} />
+              <Marked words={words.slice(0, lead)} mark={inLead} />
               {lead < words.length && (
                 <span className="rest">
-                  <Highlight words={words.slice(lead)} mark={inRest} />
+                  <Marked words={words.slice(lead)} mark={inRest} />
                 </span>
               )}
               <SourceLinks codes={extra && !cited.includes(extra) ? [...cited, extra] : cited} />

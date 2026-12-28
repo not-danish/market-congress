@@ -2,20 +2,32 @@
 // is only split at its sentence ends, stripped of its evidence codes (which become
 // numbered sources) and given one highlighted phrase per point.
 
-const CODE = String.raw`E-[A-Z0-9]+(?:[.-][A-Z0-9]+)*`
+// "E-CRSNEWS-019", "E-PF-RCI.B" or "E-B12", but not the "E-MINI" of a futures contract.
+const CODE = String.raw`E-(?:[A-Z0-9]+(?:[.-][A-Z0-9]+)+|[A-Z]+\d+)`
 const CITATION = new RegExp(String.raw`\s*[[(](${CODE}(?:[,;]\s*${CODE})*)[\])]`, 'g')
-const INLINE_CODE = new RegExp(String.raw`\b(${CODE})`)
-
+// One in a sentence can stand for several: "E-CRSGLOBALMACRO-Y06, -Y05, -028".
+const ANY_CODE = new RegExp(String.raw`${CITATION.source}|\b(${CODE})((?:,\s*-[A-Z]*\d+)*)`, 'g')
 const ONLY_CODE = new RegExp(`^${CODE}$`)
 
 /** Whether a line is an evidence code and nothing else. */
 export const isCode = (line: string) => ONLY_CODE.test(line)
 
-/** Text without its bracketed evidence codes, for places with no list of sources to number. */
-export const withoutCodes = (words: string) => words.replace(CITATION, '').trim()
+/**
+ * Puts words in place of the evidence codes inside sentences: "source 3" by its number, or "one source"
+ * without one. Codes in brackets stay, for point() to lift out.
+ */
+export function nameCodes(words: string, numberOf: (code: string) => number = () => 0): string {
+  let unknown = 0
+  return words.replace(ANY_CODE, (match, cited: string | undefined, code: string, more: string, at: number) => {
+    if (cited) return match
+    const number = numberOf(code)
+    const name = more ? 'several sources' : number ? `source ${number}` : unknown++ ? 'another source' : 'one source'
+    return /(?:^|[.!?]\s+)$/.test(words.slice(0, at)) ? name[0].toUpperCase() + name.slice(1) : name
+  })
+}
 
-/** Text cut at its evidence codes; every second piece is a code. */
-export const splitCodes = (words: string) => words.split(INLINE_CODE)
+/** Text without evidence codes, for places with no list of sources to number. */
+export const withoutCodes = (words: string) => nameCodes(words).replace(CITATION, '').trim()
 
 /** Splits at sentence ends, but not inside "U.S. yields", "Inc. said" or "3.5%". */
 export function sentences(text: string): string[] {
@@ -107,9 +119,9 @@ export interface Digest extends Point {
   key: KeyPhrase | null
 }
 
-/** Everything a bullet needs. The words are the recorded ones; only the codes are lifted out, if asked. */
-export function digest(text: string, liftCodes = true): Digest {
-  const found = sentences(text).map((sentence) => (liftCodes ? point(sentence) : { words: sentence, codes: [] }))
+/** Everything a bullet needs. The words are the recorded ones; only the codes are lifted out. */
+export function digest(text: string): Digest {
+  const found = sentences(text).map(point)
   let words = ''
   let key: KeyPhrase | null = null
   for (const sentence of found) {

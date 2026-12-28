@@ -47,7 +47,7 @@ export function Shell({ page, live, failed, sessions, viewing, onOpen, children 
           <span>
             An AI legislature that predicts stock moves: 11 representatives, 5 senators, a President and a Chief Justice.
           </span>
-          <a href="https://sdanish.com">Back to sdanish.com</a>
+          <a href="https://sdanish.com">Built by Danish Siddiqui</a>
         </p>
       </footer>
     </div>

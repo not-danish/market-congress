@@ -7,7 +7,7 @@ import { useLoad } from './hooks/useLoad.ts'
 import { useQuery } from './hooks/useQuery.ts'
 import { loadMembers, loadSession, loadSessions } from './lib/data.ts'
 import { targetDays } from './lib/format.ts'
-import { sortSessions } from './lib/logic.ts'
+import { listSessions, MEMBERS } from './lib/logic.ts'
 
 export default function App() {
   const query = useQuery()
@@ -16,7 +16,7 @@ export default function App() {
   // A change in the live status can mean a session has just become public.
   const live = useLiveStatus(sessionList.reload)
 
-  const sessions = useMemo(() => sortSessions(sessionList.data ?? []), [sessionList.data])
+  const sessions = useMemo(() => listSessions(sessionList.data ?? [], query.session), [sessionList.data, query.session])
   const session = query.session ? sessions.find(({ id }) => id === query.session) : sessions[0]
   const record = useLoad(session?.id ?? null, () => loadSession(session!.id))
 
@@ -36,6 +36,9 @@ export default function App() {
           </span>
         ))}
       </h1>
+      <p className="quiet">
+        An AI legislature, not the real Congress. Its {MEMBERS} members debate stocks after each trading day and vote on them.
+      </p>
       {sessions.length > 0 && (
         <SessionPicker sessions={sessions} selected={session?.id ?? query.session ?? ''} onSelect={openSession} />
       )}

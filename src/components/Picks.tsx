@@ -1,9 +1,9 @@
 import { useEffect, useRef, useState } from 'react'
 import { useSlider } from '../hooks/useSlider.ts'
-import { percentMove, probability } from '../lib/format.ts'
+import { companyName, percentMove, probability } from '../lib/format.ts'
 import { listLabel, statusLabel } from '../lib/labels.ts'
 import { billKey } from '../lib/logic.ts'
-import { expectedMove } from '../lib/move.ts'
+import { outlook } from '../lib/move.ts'
 import type { Bill } from '../lib/types.ts'
 import { Direction } from './Direction.tsx'
 
@@ -48,8 +48,8 @@ export function Picks({ bills, selected, onSelect }: Props) {
               <div className="set" key={name}>
                 <p className="group">
                   <b>{name}</b>
-                  <span>Move</span>
-                  <span>Probability</span>
+                  <span>If right</span>
+                  <span>Chance</span>
                 </p>
                 {some.map(button)}
               </div>
@@ -62,21 +62,30 @@ export function Picks({ bills, selected, onSelect }: Props) {
 }
 
 function Facts({ bill }: { bill: Bill }) {
-  const chance = probability(bill.probability)
+  const { published } = bill
+  const { chance, right, wrong } = outlook(bill)
+  const kind = [isMedium(bill) && '1 to 2 week buy', bill.status === 'MUST_PASS' && 'Must-pass pick'].filter(Boolean).join(', ')
   return (
     <>
       <span>
         <b>{bill.ticker}</b>
         <Direction value={bill.direction} />
-        <em>{bill.published ? [bill.name, market(bill)].filter(Boolean).join(', ') : statusLabel(bill.status)}</em>
+        <em>{published ? [bill.name && companyName(bill.name), bill.exchange].filter(Boolean).join(', ') : statusLabel(bill.status)}</em>
+        {kind && <small className="extra">{kind}</small>}
       </span>
       <span>
-        <strong>{percentMove(expectedMove(bill.data).move)}</strong>
+        <strong>{percentMove(right)}</strong>
         <small>
-          {!bill.published ? 'Not published' : bill.probability == null ? 'No probability' : <>{chance}<u> probability</u></>}
+          <u>if right</u>
+          {published && chance != null && (
+            <>
+              <u>, </u>
+              {probability(chance)}
+              <u> chance</u>
+            </>
+          )}
         </small>
-        {bill.published && isMedium(bill) && <small className="extra">Over 1 to 2 weeks</small>}
-        {bill.status === 'MUST_PASS' && <small className="extra">Must-pass pick</small>}
+        {published ? wrong != null && <small className="extra">{percentMove(wrong)} if wrong</small> : <small>Not published</small>}
       </span>
     </>
   )

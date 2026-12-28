@@ -1,26 +1,29 @@
-import { useLayoutEffect, useRef, useState, type CSSProperties, type KeyboardEvent, type PointerEvent } from 'react'
-import { axis, keepApart, spread, stretches } from '../../lib/chart.ts'
-import { axisDay, dayName, gain, longDayName } from '../../lib/format.ts'
-import { standing } from '../../lib/portfolio.ts'
+import { useLayoutEffect, useRef, useState, type KeyboardEvent, type PointerEvent } from 'react'
+import { keepApart, stretches } from '../../lib/chart.ts'
+import { gain, longDayName } from '../../lib/format.ts'
+import { change, versus } from '../../lib/portfolio.ts'
 import type { PortfolioDay } from '../../lib/types.ts'
 
-/** Room for the lines' names on the right and for the dates below. */
-const EDGE = { top: 12, right: 90, bottom: 30 }
-/** The height of a name with its figure under it. */
-const LABEL = 44
-/** With only a few days, each one gets a dot. */
-const FEW = 12
+/** Room on the right for the lines' names, and above and below for their ends. */
+const NAMES = 80
+const EDGE = 10
+/** The height of a name. */
+const LINE = 20
 
 interface Props {
   days: PortfolioDay[]
+  /** The close that both lines start from. */
+  from: number
+  /** The day being looked at, if any. */
+  at: number | undefined
   market: string
+  onPoint: (day: number | undefined) => void
 }
 
-/** The portfolio's gain against the market's, day by day. */
-export function Chart({ days, market }: Props) {
+/** Congress against the market. The day pointed at goes to the figures above, so nothing pops up here. */
+export function Chart({ days, from, at, market, onPoint }: Props) {
   const box = useRef<HTMLDivElement>(null)
   const [{ width, height }, setSize] = useState({ width: 0, height: 0 })
-  const [at, setAt] = useState<number>()
   useLayoutEffect(() => {
     const own = box.current!
     const measure = () => setSize({ width: own.clientWidth, height: own.clientHeight })
@@ -31,121 +34,72 @@ export function Chart({ days, market }: Props) {
   }, [])
 
   const last = days.length - 1
-  const own = days.map((day) => day.gain_pct)
-  const other = days.map((day) => day.market_pct)
-  const { low, high, ticks, digits } = axis([...own, ...other.filter((value) => value != null)], height < 300 ? 4 : 5)
-  const tickLabel = (tick: number) => `${tick > 0 ? '+' : tick < 0 ? '−' : ''}${Math.abs(tick).toFixed(tick ? digits : 0)}%`
-  const left = 10 + 9 * Math.max(...ticks.map((tick) => tickLabel(tick).length))
-  const [right, bottom] = [width - EDGE.right, height - EDGE.bottom]
-  const x = (i: number) => left + ((right - left) * i) / last
-  const y = (value: number) => bottom - ((bottom - EDGE.top) * (value - low)) / (high - low)
-  const lines = [
-    { id: 'market', name: market, values: other },
-    { id: 'own', name: 'Congress', values: own },
-  ].map((line) => ({ ...line, latest: line.values.findLast((value) => value != null) ?? null, runs: stretches(line.values) }))
-  const [ownAt, marketAt] = keepApart(y(own[last]), y(lines[0].latest ?? own[last]), LABEL, EDGE.top + 14, bottom - 18)
-  const long = Date.parse(days[last].day) - Date.parse(days[0].day) > 300 * 86_400_000
+  const here = at ?? last
+  const right = width - NAMES
+  const gains = days.slice(from).map((_, i) => change(days, from, from + i))
+  const [own, other] = [gains.map((each) => each.own), gains.map((each) => each.market)]
+  const all = [...own, ...other.filter((value) => value != null)]
+  const [low, high] = [Math.min(...all), Math.max(...all)]
+  const x = (i: number) => (i * right) / (last - from)
+  // Without a least span, a lead of a hundredth of a point would fill the chart.
+  const y = (value: number) => EDGE + ((height - 2 * EDGE) * (high - value)) / Math.max(high - low, 0.5)
+  const path = (values: (number | null)[]) =>
+    stretches(values)
+      // The last bit moves nowhere: it makes a dot of a day on its own.
+      .map((run) => `M${run.map((i) => `${x(i).toFixed(1)} ${y(values[i]!).toFixed(1)}`).join('L')}h0`)
+      .join('')
+  const marketEnd = other.findLast((value) => value != null)
+  const [ownAt, marketAt] = keepApart(y(own.at(-1)!), y(marketEnd ?? 0), LINE, EDGE, height - EDGE)
 
-  const words = (i: number) => {
-    const other = days[i].market_pct
-    const now = other == null ? null : standing(days[i].gain_pct - other)
-    return { own: gain(days[i].gain_pct), market: gain(other), now: now?.words ?? 'difference not known' }
-  }
-  const spoken = (i: number) => {
-    const { own, market: other, now } = words(i)
-    return `${longDayName(days[i].day)}: Congress ${own}, ${market} ${other}, ${now}`
-  }
+  const spoken = (i: number, { own, market: other, lead }: ReturnType<typeof change>) =>
+    `${longDayName(days[i].day)}: Congress ${gain(own)}, ${market} ${gain(other)}, ${versus(lead, market)}`
 
   const point = (event: PointerEvent) => {
-    const from = box.current!.getBoundingClientRect().left
-    setAt(Math.max(0, Math.min(last, Math.round(((event.clientX - from - left) / (right - left)) * last))))
+    const { left } = box.current!.getBoundingClientRect()
+    onPoint(from + Math.max(0, Math.min(last - from, Math.round(((event.clientX - left) / right) * (last - from)))))
   }
   const onKeyDown = (event: KeyboardEvent) => {
-    const from = at ?? last
-    const next = { ArrowLeft: from - 1, ArrowDown: from - 1, ArrowRight: from + 1, ArrowUp: from + 1, Home: 0, End: last }[event.key]
-    if (event.key === 'Escape') setAt(undefined)
+    if (event.key === 'Escape') onPoint(undefined)
+    const next = { ArrowLeft: here - 1, ArrowDown: here - 1, ArrowRight: here + 1, ArrowUp: here + 1, Home: from, End: last }[event.key]
     if (next === undefined) return
     event.preventDefault()
-    setAt(Math.max(0, Math.min(last, next)))
+    onPoint(Math.max(from, Math.min(last, next)))
   }
 
-  const shown = at !== undefined && at <= last ? at : undefined
-  const hint = matchMedia('(hover: hover)').matches ? 'Point at a day to see its figures.' : 'Drag along the chart to see any day.'
   return (
-    <figure className="chart">
-      <figcaption className="readout" data-day={shown === undefined ? undefined : days[shown].day}>
-        {shown === undefined ? (
-          <span>
-            <b>Gain since the start</b> <span className="quiet">{hint}</span>
-          </span>
-        ) : (
-          <span style={{ '--at': x(shown) / width } as CSSProperties} aria-hidden="true">
-            <b>{dayName(days[shown].day)}</b>
-            <span>
-              Congress <b>{words(shown).own}</b>
-            </span>
-            <span className="quiet">
-              {market} <b>{words(shown).market}</b>
-            </span>
-            <span>{words(shown).now}</span>
-          </span>
-        )}
-      </figcaption>
+    <>
       <div
         ref={box}
-        className="plot"
+        className="chart"
         role="slider"
         tabIndex={0}
         aria-label={`Gain by day, Congress against the ${market}`}
-        aria-valuemin={0}
+        aria-valuemin={from}
         aria-valuemax={last}
-        aria-valuenow={shown ?? last}
-        aria-valuetext={spoken(shown ?? last)}
+        aria-valuenow={here}
+        aria-valuetext={spoken(here, gains[here - from])}
         onKeyDown={onKeyDown}
-        onFocus={(event) => event.target.matches(':focus-visible') && setAt((old) => old ?? last)}
-        onBlur={() => setAt(undefined)}
+        onBlur={() => onPoint(undefined)}
         onPointerDown={point}
         onPointerMove={(event) => (event.pointerType === 'mouse' || event.buttons > 0) && point(event)}
-        // A finger leaves the chart whenever it lifts, so its day stays up until something else is touched.
-        onPointerLeave={(event) => event.pointerType === 'mouse' && setAt(undefined)}
+        // A finger that lifts leaves the chart too, so both bring back the latest close.
+        onPointerLeave={() => onPoint(undefined)}
       >
         {width > 0 && (
           <svg width={width} height={height} aria-hidden="true">
-            {ticks.map((tick) => (
-              <g key={tick} className={tick === 0 ? 'zero' : 'rule'}>
-                <line x1={left} x2={right} y1={y(tick)} y2={y(tick)} />
-                <text x={left - 10} y={y(tick) + 5} textAnchor="end">
-                  {tickLabel(tick)}
-                </text>
-              </g>
-            ))}
-            {spread(days.length, Math.min(6, Math.floor((right - left) / 84) + 1)).map((i) => (
-              <text key={i} x={x(i)} y={height - 6} textAnchor="middle">
-                {axisDay(days[i].day, long)}
+            <line className="start" x1={0} x2={right} y1={y(0)} y2={y(0)} />
+            {at !== undefined && <line className="here" x1={x(at - from)} x2={x(at - from)} y1={0} y2={height} />}
+            <path className="market" d={path(other)} />
+            <path className="own" d={path(own)} />
+            <circle cx={x(here - from)} cy={y(own[here - from])} r={5.5} />
+            <text className="own" x={right + 14} y={ownAt + 5}>
+              Congress
+            </text>
+            {marketEnd != null && (
+              <text x={right + 14} y={marketAt + 5}>
+                {market}
               </text>
-            ))}
-            {shown !== undefined && <line className="here" x1={x(shown)} x2={x(shown)} y1={EDGE.top} y2={bottom} />}
-            {lines.map(({ id, values, runs }) => (
-              <g key={id} className={`line-${id}`}>
-                {runs.map((run) => (
-                  <path key={run[0]} d={`M${run.map((i) => `${x(i).toFixed(1)} ${y(values[i]!).toFixed(1)}`).join('L')}`} />
-                ))}
-                {runs.flat().map(
-                  (i) =>
-                    (days.length <= FEW || i === last || i === shown || runs.some((run) => run.length === 1 && run[0] === i)) && (
-                      <circle key={i} cx={x(i)} cy={y(values[i]!)} r={i === shown ? 6 : id === 'own' ? 4 : 3} />
-                    ),
-                )}
-              </g>
-            ))}
-            {lines.map(({ id, name, values }) => (
-              <text key={id} className={`name-${id}`} x={right + 14} y={(id === 'own' ? ownAt : marketAt) - 4}>
-                {name}
-                <tspan x={right + 14} dy="20">
-                  {gain(values[last])}
-                </tspan>
-              </text>
-            ))}
+            )}
           </svg>
         )}
       </div>
@@ -161,17 +115,17 @@ export function Chart({ days, market }: Props) {
             </tr>
           </thead>
           <tbody>
-            {days.map(({ day }, i) => (
+            {days.map(({ day, gain_pct, market_pct }) => (
               <tr key={day}>
                 <th scope="row">{longDayName(day)}</th>
-                <td>{words(i).own}</td>
-                <td>{words(i).market}</td>
-                <td>{words(i).now}</td>
+                <td>{gain(gain_pct)}</td>
+                <td>{gain(market_pct)}</td>
+                <td>{versus(market_pct == null ? null : gain_pct - market_pct, market)}</td>
               </tr>
             ))}
           </tbody>
         </table>
       </div>
-    </figure>
+    </>
   )
 }

@@ -1,12 +1,15 @@
 import { sentences } from './prose.ts'
-import { humanize } from './labels.ts'
+import { humanize, metricLabel } from './labels.ts'
 import { fields, list, number, range, text } from './parse.ts'
 
-const signed = (value: number) => `${value > 0 ? '+' : value < 0 ? '−' : ''}${Math.abs(value).toFixed(1)}%`
+const signed = (value: number) => {
+  const shown = Number(value.toFixed(1)) || 0
+  return `${shown > 0 ? '+' : shown < 0 ? '−' : ''}${Math.abs(shown).toFixed(1)}%`
+}
 
 export const percentMove = (value: number | null) => (value == null ? 'Not given' : signed(value))
 
-export const moveRange = (value: [number, number] | null) =>
+const moveRange = (value: [number, number] | null) =>
   value ? `${signed(value[0])} to ${signed(value[1])}` : 'Not given'
 
 export const probability = (value: number | null) =>
@@ -26,11 +29,11 @@ export const settled = (value: number) => Number(value.toFixed(2)) || 0
 /** "C$133.00", "−$12.50" */
 export const money = (value: number, currency: string) =>
   `${settled(value) < 0 ? '−' : ''}${symbol(currency)}${amount.format(Math.abs(value))}`
-/** "+$12.50" */
-export const moneyMove = (value: number, currency: string) => `${settled(value) > 0 ? '+' : ''}${money(value, currency)}`
 /** "$100,000", for sums where the cents would only be noise */
 export const roundMoney = (value: number, currency: string) =>
   `${Math.round(value) < 0 ? '−' : ''}${symbol(currency)}${whole.format(Math.abs(value))}`
+/** "+$2,730" */
+export const roundMove = (value: number, currency: string) => `${Math.round(value) > 0 ? '+' : ''}${roundMoney(value, currency)}`
 
 /** "+2.73%". The portfolio's figures have two decimals, because an early lead can be that small. */
 export const gain = (value: number | null) => {
@@ -40,6 +43,15 @@ export const gain = (value: number | null) => {
 }
 /** "37.6%", for a share of the whole. In a column 10 is "10.0%", so that the figures line up. */
 export const share = (value: number, column = false) => `${column ? value.toFixed(1) : Number(value.toFixed(1))}%`
+
+// "Merck & Co., Inc." has two, so this is taken off until nothing changes.
+const LEGAL_ENDING =
+  /,?\s+(?:(?:&|and)\s+Co(?:mpany|\.)?|Inc(?:orporated)?\.?|Corp(?:oration)?\.?|Co(?:mpany|\.)|(?:Limited|Ltd\.?)(?:\s+Partnership)?|L\.?L?\.?[PC]\.?|PLC|plc|N\.?V\.?|S\.?A\.?|AG|SE)$/
+/** "Gilead Sciences, Inc." gives "Gilead Sciences". */
+export function companyName(name: string): string {
+  const short = name.trim().replace(/^The (?=.+ Company$)/, '').replace(LEGAL_ENDING, '')
+  return short === name ? name : companyName(short)
+}
 
 const TORONTO = 'America/Toronto'
 const format = (options: Intl.DateTimeFormatOptions) => {
@@ -61,7 +73,6 @@ const dayOf = (iso: string, now: Date) => (yearOf(iso) === yearOf(now.toISOStrin
 
 const weekday = format({ weekday: 'long' })
 const monthDay = format({ month: 'short', day: 'numeric' })
-const monthYear = format({ month: 'short', year: 'numeric' })
 // Plain YYYY-MM-DD dates, read at noon so that they stay on their own day. Around New Year half of the
 // portfolio's dates are in another year, so the year is there only when the day alone could mislead.
 const HALF_YEAR = 182 * 86_400_000
@@ -71,11 +82,13 @@ const withYear = (words: string, date: string, now: Date) =>
 export const dayName = (date: string, now = new Date()) => withYear(day(noon(date)), date, now)
 /** "Monday, Dec 28" */
 export const longDayName = (date: string, now = new Date()) => withYear(longDay(noon(date)), date, now)
-/** "Dec 28", or "Dec 2026" on an axis that is long enough to meet the same day twice */
-export const axisDay = (date: string, long: boolean) => (long ? monthYear : monthDay)(noon(date))
+/** "Dec 28" */
+export const shortDay = (date: string, now = new Date()) => withYear(monthDay(noon(date)), date, now)
+/** "Friday" */
+export const weekdayOf = (date: string) => weekday(noon(date))
 /** "Thursday’s close, Dec 24" */
 export const closeOf = (date: string, now = new Date()) =>
-  withYear(`${weekday(noon(date))}’s close, ${monthDay(noon(date))}`, date, now)
+  withYear(`${weekdayOf(date)}’s close, ${monthDay(noon(date))}`, date, now)
 /** Today in Toronto, as YYYY-MM-DD */
 export const today = (now = new Date()) => isoDay(now.toISOString())
 
@@ -88,6 +101,17 @@ export function sessionLabel(session: { id: string; mode?: string; created_at?: 
   const when = date ? noon(date) : session.created_at
   if (!when) return session.id
   return mode ? `${dayOf(when, now)}, ${MODES[mode] ?? humanize(mode).toLowerCase()}` : dayOf(when, now)
+}
+
+/**
+ * When a prediction runs: "From the open on Mon, Dec 28 to the close on Mon, Jan 11". One for a single
+ * day has no dates of its own, so it gives what it is measured between: "Open to close".
+ */
+export function runs(claim: unknown, now = new Date()): string {
+  const { metric, entry_date, exit_date } = fields(claim)
+  const [measure, entry, exit] = [metric, entry_date, exit_date].map(text)
+  if (entry && exit) return `From the ${measure.startsWith('quote') ? 'quote' : 'open'} on ${dayName(entry, now)} to the close on ${dayName(exit, now)}`
+  return measure && humanize(metricLabel(measure))
 }
 
 /** The days a session's predictions are for, or null when that is just today. */

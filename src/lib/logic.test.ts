@@ -3,7 +3,7 @@ import { test } from 'node:test'
 import { coverage, nameOf } from './cast.ts'
 import { changed, changeValue, sessionLabel, targetDays } from './format.ts'
 import { humanize, readableNote, stageLabel, voteLabel } from './labels.ts'
-import { gauge, orderRounds, reasonOf, score, sortSessions, tally } from './logic.ts'
+import { gauge, listSessions, orderRounds, reasonOf, score, tally } from './logic.ts'
 import { webUrl, type HistoryEntry } from './parse.ts'
 import { digest, sentences } from './prose.ts'
 import type { Vote } from './types.ts'
@@ -83,14 +83,16 @@ test('the must-pass vote comes last and the history places unknown rounds', () =
   ])
 })
 
-test('real sessions come before test sessions, newest first', () => {
+test('sessions are listed newest first, a test one only while it is open', () => {
   const session = (id: string, created_at: string, dry_run: boolean) => ({ id, created_at, dry_run, mode: 'PRE' })
-  const sorted = sortSessions([
+  const all = [
     session('test', '2026-12-30T12:00:00Z', true),
     session('older', '2026-12-28T12:00:00Z', false),
     session('newer', '2026-12-29T12:00:00Z', false),
-  ])
-  assert.deepEqual(sorted.map(({ id }) => id), ['newer', 'older', 'test'])
+  ]
+  assert.deepEqual(listSessions(all).map(({ id }) => id), ['newer', 'older'])
+  assert.deepEqual(listSessions(all, 'older').map(({ id }) => id), ['newer', 'older'])
+  assert.deepEqual(listSessions(all, 'test').map(({ id }) => id), ['test', 'newer', 'older'])
 })
 
 test('codes and stored changes are readable', () => {

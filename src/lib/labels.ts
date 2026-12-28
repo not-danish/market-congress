@@ -128,10 +128,10 @@ export const enactedLabel = lookup({
 })
 
 export const fieldLabel = lookup({
-  'claim.p_direction': 'Probability',
-  'claim.base_move_pct': 'Expected move',
+  'claim.p_direction': 'Chance',
+  'claim.base_move_pct': 'If right',
   'claim.range_pct': 'Range',
-  'claim.base_move_pct / range_pct': 'Expected move and range',
+  'claim.base_move_pct / range_pct': 'If right, and range',
   risk_disclosures: 'Risks',
   invalidation: 'What would prove it wrong',
   mechanism: 'Thesis',
@@ -144,13 +144,15 @@ export const fieldLabel = lookup({
 })
 
 // The portfolio
+/** Why an order came to nothing. */
 export const orderLabel = lookup({
-  WAITING: 'Waiting',
-  FILLED: 'Filled',
-  EXPIRED: 'Price never reached',
-  CANCELLED: 'Cancelled',
+  EXPIRED: 'Its price was never reached',
+  CANCELLED: 'Cancelled before it filled',
   UNFUNDED: 'Never placed',
 })
+/** What became of it, after "Order for Oscar Industries". */
+export const orderEnd = (status: string) =>
+  ({ EXPIRED: 'lapsed', CANCELLED: 'was cancelled', UNFUNDED: 'wasn’t placed' })[status] ?? 'ended'
 
 export const soldLabel = lookup({
   TARGET: 'Reached its sell price',
@@ -159,15 +161,13 @@ export const soldLabel = lookup({
   VOTED: 'Congress voted to sell',
 })
 
+/** Which chamber stopped a motion is in the counts beside it. */
 export const motionLabel = lookup({
-  CARRIED_OUT: 'Carried out',
+  CARRIED_OUT: 'Passed',
   NOT_CARRIED_OUT: 'Passed, not carried out',
-  FAILED_HOUSE: 'Failed in the House',
-  FAILED_SENATE: 'Failed in the Senate',
+  FAILED_HOUSE: 'Failed',
+  FAILED_SENATE: 'Failed',
 })
-
-/** The terms of a holding that a vote can change. */
-export const termLabel = lookup({ target: 'Sell price', stop: 'Stop', exit_date: 'Last day' })
 
 const VETO_GROUNDS: Record<string, string> = {
   V1: 'Single source',
