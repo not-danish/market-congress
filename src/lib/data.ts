@@ -18,7 +18,7 @@ interface Page {
 }
 
 /** Reads every row, a page at a time, because the API caps each response. */
-async function readAll<T>(page: (from: number, to: number) => PromiseLike<Page>): Promise<T[]> {
+export async function readAll<T>(page: (from: number, to: number) => PromiseLike<Page>): Promise<T[]> {
   const rows: T[] = []
   for (;;) {
     const { data, error, count } = await page(rows.length, rows.length + PAGE - 1)

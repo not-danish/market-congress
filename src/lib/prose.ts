@@ -2,9 +2,17 @@
 // is only split at its sentence ends, stripped of its evidence codes (which become
 // numbered sources) and given one highlighted phrase per point.
 
-const CODE = String.raw`E-[A-Z0-9]+-[A-Z]?\d+`
+const CODE = String.raw`E-[A-Z0-9]+(?:[.-][A-Z0-9]+)*`
 const CITATION = new RegExp(String.raw`\s*[[(](${CODE}(?:[,;]\s*${CODE})*)[\])]`, 'g')
 const INLINE_CODE = new RegExp(String.raw`\b(${CODE})`)
+
+const ONLY_CODE = new RegExp(`^${CODE}$`)
+
+/** Whether a line is an evidence code and nothing else. */
+export const isCode = (line: string) => ONLY_CODE.test(line)
+
+/** Text without its bracketed evidence codes, for places with no list of sources to number. */
+export const withoutCodes = (words: string) => words.replace(CITATION, '').trim()
 
 /** Text cut at its evidence codes; every second piece is a code. */
 export const splitCodes = (words: string) => words.split(INLINE_CODE)

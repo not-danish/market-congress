@@ -1,7 +1,7 @@
-import { useCallback, useMemo, useState, type KeyboardEvent, type ReactNode } from 'react'
+import { useMemo, useState, type KeyboardEvent, type ReactNode } from 'react'
 import { useSlider } from '../hooks/useSlider.ts'
 import { emojiOf, nameOf } from '../lib/cast.ts'
-import { changed, changeValue, clock, conviction, moveRange, percentMove, probability } from '../lib/format.ts'
+import { changed, changeValue, clock, conviction, money, moveRange, percentMove, probability } from '../lib/format.ts'
 import {
   enactedLabel,
   fieldLabel,
@@ -18,10 +18,11 @@ import {
 } from '../lib/labels.ts'
 import { billKey } from '../lib/logic.ts'
 import { expectedMove, moves } from '../lib/move.ts'
-import { fields, list, number, statusHistory, text, texts, webUrl, type Fields } from '../lib/parse.ts'
-import { sentences } from '../lib/prose.ts'
+import { fields, list, number, statusHistory, text, texts, type Fields } from '../lib/parse.ts'
+import { isCode, sentences } from '../lib/prose.ts'
 import type { Bill, Member } from '../lib/types.ts'
-import { Highlight, Points, SourceContext, SourceLinks } from './Points.tsx'
+import { Exhibit, Part, Rows } from './Panel.tsx'
+import { Points, SourceContext, SourceLinks } from './Points.tsx'
 
 interface Props {
   bill: Bill
@@ -94,32 +95,6 @@ export function BillDetail(props: Props) {
   )
 }
 
-function Part({ title, children }: { title: string; children: ReactNode }) {
-  return (
-    <div className="part">
-      <h2>{title}</h2>
-      {children}
-    </div>
-  )
-}
-
-/** Name and value rows. Rows without a value are left out. */
-function Rows({ rows }: { rows: [name: string, value: ReactNode][] }) {
-  return (
-    <dl className="rows">
-      {rows.map(
-        ([name, value]) =>
-          value && (
-            <div key={name}>
-              <dt>{name}</dt>
-              <dd>{value}</dd>
-            </div>
-          ),
-      )}
-    </dl>
-  )
-}
-
 function Case({ bill }: Props) {
   const data = fields(bill.data)
   const netCall = sentences(text(data.net_call))
@@ -128,6 +103,10 @@ function Case({ bill }: Props) {
   const expected = expectedMove(data)
   const metric = text(fields(data.claim).metric)
   const enacted = text(data.enacted_by)
+  const price = (name: string, words = '') => {
+    const value = number(fields(data.prices)[name])
+    return value != null && `${money(value, text(data.currency) || 'USD')}${words}`
+  }
   return (
     <>
       <div className="column">
@@ -149,6 +128,9 @@ function Case({ bill }: Props) {
               ['Range', moveRange(expected.range)],
               ['Probability', probability(bill.probability ?? expected.probability)],
               ['Conviction', conviction(bill.conviction)],
+              [fieldLabel('prices.buy_limit'), price('buy_limit', ' or less')],
+              [fieldLabel('prices.target'), price('target')],
+              [fieldLabel('prices.stop'), price('stop')],
             ]}
           />
           {judge && (
@@ -178,44 +160,10 @@ function Case({ bill }: Props) {
 
 function Evidence({ bill, wanted }: PanelProps) {
   const items = evidenceOf(bill)
-  const arrive = useCallback((element: HTMLElement | null) => {
-    element?.focus({ preventScroll: true })
-    element?.scrollIntoView({ block: 'center' })
-  }, [])
   if (items.length === 0) return <p>No evidence was recorded.</p>
-  return items.map((item, i) => {
-    const url = webUrl(item.url)
-    const source = text(item.source) || 'Source'
-    return (
-      <div
-        key={i}
-        className="exhibit"
-        data-number={i + 1}
-        {...(wanted && text(item.id) === wanted && { ref: arrive, tabIndex: -1, 'data-wanted': true })}
-      >
-        <p>
-          <span className="visually-hidden">Source {i + 1}: </span>
-          <Highlight words={text(item.claim) || 'No description.'} />
-        </p>
-        <small>
-          {url ? (
-            <a href={url} target="_blank" rel="noopener noreferrer nofollow">
-              {source}
-              <span className="visually-hidden"> (opens in a new tab)</span>
-            </a>
-          ) : (
-            source
-          )}
-          {text(item.as_of) && `, ${text(item.as_of).slice(0, 10)}`}
-          {text(item.id) && (
-            <>
-              , <span className="code">{text(item.id)}</span>
-            </>
-          )}
-        </small>
-      </div>
-    )
-  })
+  return items.map((item, i) => (
+    <Exhibit key={i} item={item} number={i + 1} wanted={Boolean(wanted) && text(item.id) === wanted} />
+  ))
 }
 
 function Record({ bill, bills, members, onSelectBill, onOpenMember }: Props) {
@@ -314,7 +262,7 @@ function Amendments({ bill, members }: { bill: Bill; members: Member[] }) {
         <Rows
           rows={[
             ['Drafted by', author && nameOf(author)],
-            ...byField(changes).map(({ field, removed, added }): [string, ReactNode] => [
+            ...byField(changes, text(fields(bill.data).currency)).map(({ field, removed, added }): [string, ReactNode] => [
               fieldLabel(field),
               removed.length + added.length > 0 && <Change before={removed} after={added} />,
             ]),
@@ -327,23 +275,22 @@ function Amendments({ bill, members }: { bill: Bill; members: Member[] }) {
 }
 
 /** One entry per field: a round of amendments can touch the same field several times. */
-function byField(changes: Fields[]) {
+function byField(changes: Fields[], currency: string) {
   const rows = new Map<string, { removed: string[]; added: string[] }>()
   for (const change of changes) {
     const field = text(change.field)
-    const { removed, added } = changed(field, change.before, change.after)
+    const { removed, added } = changed(field, change.before, change.after, currency)
     const row = rows.get(field) ?? { removed: [], added: [] }
     rows.set(field, { removed: [...row.removed, ...removed], added: [...row.added, ...added] })
   }
   return [...rows].map(([field, row]) => ({ field, ...row }))
 }
 
-const CODE_ONLY = /^E-[A-Z0-9]+-[A-Z]?\d+$/
 const SHORT = 40
 
 function Change({ before, after }: { before: string[]; after: string[] }) {
   const [open, setOpen] = useState(false)
-  if ([...before, ...after].every((line) => CODE_ONLY.test(line)))
+  if ([...before, ...after].every(isCode))
     return (
       <>
         {after.length > 0 && <p>Added <SourceLinks codes={after} /></p>}

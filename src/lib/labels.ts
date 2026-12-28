@@ -61,6 +61,7 @@ export const stageLabel = lookup({
   MUST_PASS_TALLY: 'Counting the must-pass vote',
   MEDIUM_TERM: '1 to 2 week buys',
   INTRADAY: 'Intraday revision',
+  TREASURER: 'Reviewing the portfolio',
   PUBLISH: 'Preparing the briefing',
   DONE: 'Finished',
 })
@@ -136,8 +137,37 @@ export const fieldLabel = lookup({
   mechanism: 'Thesis',
   net_call: 'Net call',
   evidence_ids: 'Evidence',
+  'prices.buy_limit': 'Price to buy at',
+  'prices.target': 'Sell price',
+  'prices.stop': 'Stop',
   senate_strike_recommended: 'Senate recommends striking the bill',
 })
+
+// The portfolio
+export const orderLabel = lookup({
+  WAITING: 'Waiting',
+  FILLED: 'Filled',
+  EXPIRED: 'Price never reached',
+  CANCELLED: 'Cancelled',
+  UNFUNDED: 'Never placed',
+})
+
+export const soldLabel = lookup({
+  TARGET: 'Reached its sell price',
+  STOP: 'Fell to its stop',
+  TIME_UP: 'Its last day ended',
+  VOTED: 'Congress voted to sell',
+})
+
+export const motionLabel = lookup({
+  CARRIED_OUT: 'Carried out',
+  NOT_CARRIED_OUT: 'Passed, not carried out',
+  FAILED_HOUSE: 'Failed in the House',
+  FAILED_SENATE: 'Failed in the Senate',
+})
+
+/** The terms of a holding that a vote can change. */
+export const termLabel = lookup({ target: 'Sell price', stop: 'Stop', exit_date: 'Last day' })
 
 const VETO_GROUNDS: Record<string, string> = {
   V1: 'Single source',

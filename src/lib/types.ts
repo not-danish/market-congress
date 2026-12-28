@@ -54,3 +54,105 @@ export interface LiveStatus {
   stage: string | null
   updated_at: string
 }
+
+export interface Portfolio {
+  id: string
+  currency: string
+  starting_cash: number
+  /** The first trading day. */
+  starts_on: string
+  /** The last close that is included. */
+  as_of: string
+  session_id: string | null
+  summary: unknown
+  data: unknown
+}
+
+export interface PortfolioDay {
+  day: string
+  gain_pct: number
+  market_pct: number | null
+}
+
+/** What a holding, an order and a sale have in common. */
+interface Stock {
+  ticker: string
+  exchange: string
+  name: string | null
+  /** Of every price in the row. A value or a gain in money is in the portfolio's own currency. */
+  currency: string
+  shares: number
+  bill_id: string | null
+}
+
+export interface Holding extends Stock {
+  sector_group: string | null
+  paid: number
+  price: number
+  price_day: string | null
+  value: number
+  weight_pct: number
+  gain: number
+  gain_pct: number
+  market_pct: number | null
+  sell_price: number | null
+  stop_price: number | null
+  bought_on: string | null
+  last_day: string | null
+  days_left: number | null
+  conviction: number | null
+  expected_pct: number | null
+  thesis: string | null
+  data: unknown
+}
+
+export interface Order extends Stock {
+  id: string
+  side: string
+  /** The most it will pay, or the least it will take. */
+  price: number
+  weight_pct: number | null
+  sell_price: number | null
+  stop_price: number | null
+  last_day: string | null
+  last_price: number | null
+  status: string
+  placed: string | null
+  valid_from: string | null
+  valid_until: string | null
+  closed_on: string | null
+  note: string | null
+  conviction: number | null
+  expected_pct: number | null
+  thesis: string | null
+  motion_id: string | null
+}
+
+export interface Sale extends Stock {
+  id: string
+  paid: number
+  sold_at: number
+  bought_on: string
+  sold_on: string
+  gain: number
+  gain_pct: number
+  market_pct: number | null
+  why: string
+}
+
+export interface Motion {
+  id: string
+  session_id: string
+  day: string
+  moved_by: string
+  currency: string | null
+  title: string
+  case_for: string | null
+  case_against: string | null
+  status: string
+  house: unknown
+  senate: unknown
+  notes: unknown
+  evidence: unknown
+  votes: unknown
+}

@@ -4,6 +4,7 @@ import type { SessionRecord } from '../lib/data.ts'
 import { readableNote } from '../lib/labels.ts'
 import { billKey, orderRounds } from '../lib/logic.ts'
 import { fields, statusHistory, texts } from '../lib/parse.ts'
+import { withoutCodes } from '../lib/prose.ts'
 import type { Bill, Member, Vote } from '../lib/types.ts'
 import { BillDetail } from './BillDetail.tsx'
 import { MemberProfile } from './MemberProfile.tsx'
@@ -102,7 +103,8 @@ export function SessionView({ record, members, billParam, roundParam, select, he
 
 function SessionNotes({ data }: { data: unknown }) {
   const lists = [
-    ['What mattered this session', texts(fields(data).what_matters)],
+    // Its evidence codes have no list of sources here to point to.
+    ['What mattered this session', texts(fields(data).what_matters).map(withoutCodes)],
     ["Clerk's notes", texts(fields(data).notes)],
   ] as const
   if (lists.every(([, items]) => items.length === 0)) return null

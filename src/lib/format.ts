@@ -15,6 +15,32 @@ export const probability = (value: number | null) =>
 export const conviction = (value: number | null) =>
   value == null ? 'Not given' : `${Number(value.toFixed(1))}/100`
 
+const amount = new Intl.NumberFormat('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })
+const whole = new Intl.NumberFormat('en-US', { maximumFractionDigits: 0 })
+const SYMBOLS: Record<string, string> = { USD: '$', CAD: 'C$' }
+const symbol = (currency: string) => SYMBOLS[currency] ?? `${currency} `
+
+/** What is left of a figure once it is shown with two decimals, so that −0.004 is nothing and not "−0.00". */
+export const settled = (value: number) => Number(value.toFixed(2)) || 0
+
+/** "C$133.00", "−$12.50" */
+export const money = (value: number, currency: string) =>
+  `${settled(value) < 0 ? '−' : ''}${symbol(currency)}${amount.format(Math.abs(value))}`
+/** "+$12.50" */
+export const moneyMove = (value: number, currency: string) => `${settled(value) > 0 ? '+' : ''}${money(value, currency)}`
+/** "$100,000", for sums where the cents would only be noise */
+export const roundMoney = (value: number, currency: string) =>
+  `${Math.round(value) < 0 ? '−' : ''}${symbol(currency)}${whole.format(Math.abs(value))}`
+
+/** "+2.73%". The portfolio's figures have two decimals, because an early lead can be that small. */
+export const gain = (value: number | null) => {
+  if (value == null) return 'Not known'
+  const shown = settled(value)
+  return `${shown > 0 ? '+' : shown < 0 ? '−' : ''}${amount.format(Math.abs(shown))}%`
+}
+/** "37.6%", for a share of the whole. In a column 10 is "10.0%", so that the figures line up. */
+export const share = (value: number, column = false) => `${column ? value.toFixed(1) : Number(value.toFixed(1))}%`
+
 const TORONTO = 'America/Toronto'
 const format = (options: Intl.DateTimeFormatOptions) => {
   const formatter = new Intl.DateTimeFormat('en-CA', { timeZone: TORONTO, ...options })
@@ -32,6 +58,26 @@ const isoDay = format({ year: 'numeric', month: '2-digit', day: '2-digit' })
 /** Noon UTC is the same calendar day in Toronto all year. */
 const noon = (date: string) => `${date}T12:00:00Z`
 const dayOf = (iso: string, now: Date) => (yearOf(iso) === yearOf(now.toISOString()) ? day(iso) : dayAndYear(iso))
+
+const weekday = format({ weekday: 'long' })
+const monthDay = format({ month: 'short', day: 'numeric' })
+const monthYear = format({ month: 'short', year: 'numeric' })
+// Plain YYYY-MM-DD dates, read at noon so that they stay on their own day. Around New Year half of the
+// portfolio's dates are in another year, so the year is there only when the day alone could mislead.
+const HALF_YEAR = 182 * 86_400_000
+const withYear = (words: string, date: string, now: Date) =>
+  Math.abs(Date.parse(noon(date)) - now.getTime()) > HALF_YEAR ? `${words}, ${date.slice(0, 4)}` : words
+/** "Mon, Dec 28", with the year when it is more than six months away */
+export const dayName = (date: string, now = new Date()) => withYear(day(noon(date)), date, now)
+/** "Monday, Dec 28" */
+export const longDayName = (date: string, now = new Date()) => withYear(longDay(noon(date)), date, now)
+/** "Dec 28", or "Dec 2026" on an axis that is long enough to meet the same day twice */
+export const axisDay = (date: string, long: boolean) => (long ? monthYear : monthDay)(noon(date))
+/** "Thursday’s close, Dec 24" */
+export const closeOf = (date: string, now = new Date()) =>
+  withYear(`${weekday(noon(date))}’s close, ${monthDay(noon(date))}`, date, now)
+/** Today in Toronto, as YYYY-MM-DD */
+export const today = (now = new Date()) => isoDay(now.toISOString())
 
 const MODES: Record<string, string> = { PRE: 'before the open', POST: 'after the close', INTRADAY: 'intraday' }
 
@@ -52,23 +98,24 @@ export function targetDays(targets: unknown, now = new Date()): string[] | null 
 }
 
 /** One line per item, so that two versions can be compared: sentences, list items, or name and value pairs. */
-function changeLines(field: string, value: unknown): string[] {
+function changeLines(field: string, value: unknown, currency?: string): string[] {
   if (typeof value === 'string') return sentences(value)
-  if (!Array.isArray(value)) return changeValue(field, value)
+  if (!Array.isArray(value)) return changeValue(field, value, currency)
   return value.every((item) => text(fields(item).note))
     ? value.map((item) => `${text(fields(item).note)}${text(fields(item).id) && ` [${text(fields(item).id)}]`}`)
     : changeValue(field, value)
 }
 
 /** What an amendment took out and put in, leaving out whatever stayed the same. */
-export function changed(field: string, before: unknown, after: unknown) {
-  const [old, now] = [changeLines(field, before), changeLines(field, after)]
+export function changed(field: string, before: unknown, after: unknown, currency?: string) {
+  const [old, now] = [changeLines(field, before, currency), changeLines(field, after, currency)]
   return { removed: old.filter((line) => !now.includes(line)), added: now.filter((line) => !old.includes(line)) }
 }
 
 /** A before or after value from bills.data.history[].changes, as lines of text. */
-export function changeValue(field: string, value: unknown): string[] {
+export function changeValue(field: string, value: unknown, currency?: string): string[] {
   if (value === null || value === undefined || value === '') return []
+  if (field.startsWith('prices.') && number(value) != null && currency) return [money(number(value)!, currency)]
   if (field.includes('p_direction') && number(value) != null) return [probability(number(value))]
   if (field.includes('base_move_pct') || field.includes('range_pct')) {
     if (number(value) != null) return [percentMove(number(value))]

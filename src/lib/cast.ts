@@ -22,6 +22,9 @@ const CAST: Record<string, [name: string, emoji: string]> = {
   'CHIEF-JUSTICE': ['The Chief Justice', '⚖️'],
 }
 
+/** Proposes what the portfolio should do, but has no vote and no seat, so it isn't in the members table. */
+export const TREASURER = { name: 'The Treasurer', emoji: '💼' }
+
 const title = (member: Member) => member.title.replace(/\s*\([^)]*\)$/, '')
 
 /** A member who isn't listed above goes by their title. */

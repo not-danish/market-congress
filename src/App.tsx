@@ -1,9 +1,7 @@
-import { useEffect, useMemo, useRef, type CSSProperties, type ReactNode } from 'react'
-import { LiveBanner } from './components/LiveBanner.tsx'
-import { Logo } from './components/Logo.tsx'
-import { Notice } from './components/Notice.tsx'
+import { useMemo, type ReactNode } from 'react'
 import { SessionPicker } from './components/SessionPicker.tsx'
 import { SessionView } from './components/SessionView.tsx'
+import { Message, Shell } from './components/Shell.tsx'
 import { useLiveStatus } from './hooks/useLiveStatus.ts'
 import { useLoad } from './hooks/useLoad.ts'
 import { useQuery } from './hooks/useQuery.ts'
@@ -15,15 +13,8 @@ export default function App() {
   const query = useQuery()
   const members = useLoad('members', loadMembers)
   const sessionList = useLoad('sessions', loadSessions)
-  const { live, failed: liveFailed } = useLiveStatus()
-
   // A change in the live status can mean a session has just become public.
-  const { reload: reloadSessions } = sessionList
-  const seen = useRef<string>(undefined)
-  useEffect(() => {
-    if (seen.current && live && seen.current !== live.updated_at) reloadSessions()
-    seen.current = live?.updated_at
-  }, [live, reloadSessions])
+  const live = useLiveStatus(sessionList.reload)
 
   const sessions = useMemo(() => sortSessions(sessionList.data ?? []), [sessionList.data])
   const session = query.session ? sessions.find(({ id }) => id === query.session) : sessions[0]
@@ -80,16 +71,7 @@ export default function App() {
   }
 
   return (
-    // The pattern for "wants a change" is drawn in Chamber. Set here, the reference is to this page, not to the CSS file.
-    <div className="site" style={{ '--stripe': 'url(#stripe)' } as CSSProperties}>
-      <header className="wrap bar">
-        <span className="brand">
-          <Logo />
-          Market Congress
-        </span>
-        <Notice />
-        <LiveBanner live={live} failed={liveFailed} sessions={sessions} viewing={session?.id} onOpen={openSession} />
-      </header>
+    <Shell page="predictions" {...live} sessions={sessions} viewing={session?.id} onOpen={openSession}>
       {session && members.data && record.data && !problem ? (
         <SessionView
           key={session.id}
@@ -106,22 +88,6 @@ export default function App() {
           <div className="view">{problem}</div>
         </main>
       )}
-      <footer className="wrap">
-        <p className="foot">
-          <span>
-            An AI legislature that predicts stock moves: 11 representatives, 5 senators, a President and a Chief Justice.
-          </span>
-          <a href="https://sdanish.com">Back to sdanish.com</a>
-        </p>
-      </footer>
-    </div>
-  )
-}
-
-function Message({ busy, children }: { busy?: boolean; children: ReactNode }) {
-  return (
-    <div className="message" role="status" aria-busy={busy}>
-      {children}
-    </div>
+    </Shell>
   )
 }
